@@ -48,13 +48,38 @@ local function createWindow()
     content:SetPoint("TOPLEFT",22,-115)
     content:SetWidth(496)
     content:SetJustifyH("LEFT")
+    local offset = 0
+    local controls = {}
+    local currentPage = 1
     local pages = {
-        {"Shop",function() return "PowerSquirt and scratch card previews\n\nTest credits: "..db.testCredits.."\n\nReal gold purchases are disabled." end},
-        {"My Tickets",function() return "Ticket records: "..#db.tickets end},
+        {"Shop",function() return "Demo collection shop | Fictional credits: "..db.testCredits.."\nNo real gold, prizes or cash value." end},
+        {"My Tickets",function() return ns.TicketPage(offset) end},
         {"Results",function() return "No drawings have been completed." end},
         {"Host",function() return ns.HostStatus().."\n\nLedger records: "..#db.ledger.."\nTrade diagnostics: "..#db.diagnostics.."\n\nNo live payments or payouts enabled." end}
     }
-    local function showPage(index) content:SetText(pages[index][2]()) end
+    local function showPage(index)
+        currentPage = index
+        content:SetText(pages[index][2]())
+        for _, control in ipairs(controls) do control.button:SetShown(control.page == index) end
+    end
+    local function action(label,x,y,width,page,callback)
+        local b=CreateFrame("Button",nil,f,"UIPanelButtonTemplate")
+        b:SetSize(width,28)
+        b:SetPoint("TOPLEFT",x,y)
+        b:SetText(label)
+        b:SetScript("OnClick",function() callback(); showPage(currentPage) end)
+        table.insert(controls,{button=b,page=page})
+    end
+    for i,p in ipairs(ns.Products) do
+        local id=p.id
+        action(p.name.." ("..p.cost..")",22+((i-1)%2)*250,-180-math.floor((i-1)/2)*38,238,1,function()
+            local ok,message=ns.BuyDemoTicket(id)
+            log(message)
+        end)
+    end
+    action("Newer",22,-275,115,2,function() offset=math.max(0,offset-5) end)
+    action("Older",147,-275,115,2,function() if offset+5 < #db.tickets then offset=offset+5 end end)
+
     for i,page in ipairs(pages) do
         local index = i
         local b = CreateFrame("Button",nil,f,"UIPanelButtonTemplate")
