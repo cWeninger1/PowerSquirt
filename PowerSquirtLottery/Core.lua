@@ -13,6 +13,7 @@ local function initialize()
     db.ledger = db.ledger or {}
     db.diagnostics = db.diagnostics or {}
     db.testCredits = db.testCredits or 100
+    ns.InitDrawings()
 end
 
 local function createWindow()
@@ -74,7 +75,7 @@ local function createWindow()
                 row.detail:SetPoint("TOPLEFT",8,-18)
                 rows[i] = row
             end
-            row.label:SetText(ticket.product)
+            row.label:SetText(ticket.product..(ticket.numbers and "  |  "..ns.FormatNumbers(ticket.numbers) or ""))
             row.detail:SetText(ticket.id.."  |  "..ticket.status)
             row:Show()
         end
@@ -89,14 +90,29 @@ local function createWindow()
     scroll:Hide()
     local controls = {}
     local currentPage = 1
+    local manual = CreateFrame("EditBox",nil,f,"InputBoxTemplate")
+    manual:SetSize(280,28)
+    manual:SetPoint("TOPLEFT",28,-276)
+    manual:SetAutoFocus(false)
+    manual:SetMaxLetters(30)
+    manual:SetText("")
+    manual:SetScript("OnEscapePressed",function(self) self:ClearFocus() end)
+    manual:Hide()
+    local hint = f:CreateFontString(nil,"OVERLAY","GameFontHighlightSmall")
+    hint:SetPoint("TOPLEFT",22,-255)
+    hint:SetText("Manual: five unique 1-69 numbers, then one 1-26 number")
+    hint:Hide()
     local pages = {
         {"Shop",function() return "Demo collection shop | Fictional credits: "..db.testCredits.."\nNo real gold, prizes or cash value." end},
         {"My Tickets",function() return "Demo ticket collection: "..#db.tickets..(#db.tickets == 0 and "  |  Visit the Shop to add tickets." or "") end},
-        {"Results",function() return "No drawings have been completed." end},
+        {"Results",function() return ns.DrawingResults() end},
         {"Host",function() return ns.HostStatus().."\n\nLedger records: "..#db.ledger.."\nTrade diagnostics: "..#db.diagnostics.."\n\nNo live payments or payouts enabled." end}
     }
     local function showPage(index)
         currentPage = index
+        manual:SetShown(index == 1)
+        hint:SetShown(index == 1)
+        if index ~= 1 then manual:ClearFocus() end
         scroll:SetShown(index == 2)
         if index == 2 then refreshTickets() end
         content:SetText(pages[index][2]())
@@ -112,12 +128,23 @@ local function createWindow()
     end
     for i,p in ipairs(ns.Products) do
         local id=p.id
-        action(p.name.." ("..p.cost..")",22+((i-1)%2)*250,-180-math.floor((i-1)/2)*38,238,1,function()
+        action((id=="power" and "PowerSquirt Quick Pick" or p.name).." ("..p.cost..")",22+((i-1)%2)*250,-180-math.floor((i-1)/2)*38,238,1,function()
             local ok,message=ns.BuyDemoTicket(id)
             log(message)
         end)
     end
 
+    action("Manual Pick (5)",326,-276,192,1,function()
+        local numbers,err=ns.ParseNumbers(manual:GetText())
+        if not numbers then log(err); return end
+        local ok,message=ns.BuyDemoTicket("power",numbers,"Manual Pick")
+        log(message)
+        if ok then manual:SetText(""); manual:ClearFocus() end
+    end)
+    action("Run Demo Drawing",22,-285,220,4,function()
+        local ok,message=ns.RunDemoDrawing()
+        log(message)
+    end)
     for i,page in ipairs(pages) do
         local index = i
         local b = CreateFrame("Button",nil,f,"UIPanelButtonTemplate")
