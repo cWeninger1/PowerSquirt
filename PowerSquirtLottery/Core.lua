@@ -1,0 +1,84 @@
+local addonName = ...
+local PSL = CreateFrame("Frame")
+local db, window
+local function log(message)
+    print("|cff76c442PowerSquirt|r: " .. tostring(message))
+end
+
+local function initialize()
+    PowerSquirtDB = type(PowerSquirtDB) == "table" and PowerSquirtDB or {}
+    db = PowerSquirtDB
+    db.schemaVersion = 1
+    db.tickets = db.tickets or {}
+    db.ledger = db.ledger or {}
+    db.diagnostics = db.diagnostics or {}
+    db.testCredits = db.testCredits or 100
+end
+
+local function createWindow()
+    local f = CreateFrame("Frame", "PowerSquirtLotteryFrame", UIParent, "BackdropTemplate")
+    f:SetSize(540, 360)
+    f:SetPoint("CENTER")
+    f:SetFrameStrata("DIALOG")
+    f:SetMovable(true)
+    f:EnableMouse(true)
+    f:RegisterForDrag("LeftButton")
+    f:SetScript("OnDragStart", f.StartMoving)
+    f:SetScript("OnDragStop", f.StopMovingOrSizing)
+    f:SetClampedToScreen(true)
+    if f.SetBackdrop then
+        f:SetBackdrop({bgFile="Interface\\ChatFrame\\ChatFrameBackground", edgeFile="Interface\\Tooltips\\UI-Tooltip-Border", edgeSize=16, insets={left=4,right=4,top=4,bottom=4}})
+        f:SetBackdropColor(0.07,0.12,0.08,0.98)
+        f:SetBackdropBorderColor(0.65,0.52,0.2,1)
+    else
+        local bg = f:CreateTexture(nil,"BACKGROUND")
+        bg:SetAllPoints()
+        bg:SetColorTexture(0.07,0.12,0.08,0.98)
+    end
+    local title = f:CreateFontString(nil,"OVERLAY","GameFontNormalLarge")
+    title:SetPoint("TOP",0,-20)
+    title:SetText("|cff99dd55PowerSquirt Lottery|r")
+    local subtitle = f:CreateFontString(nil,"OVERLAY","GameFontNormal")
+    subtitle:SetPoint("TOP",title,"BOTTOM",0,-8)
+    subtitle:SetText("Murlock Squirt - Development Sandbox")
+    local close = CreateFrame("Button",nil,f,"UIPanelCloseButton")
+    close:SetPoint("TOPRIGHT",-3,-3)
+    close:SetScript("OnClick",function() f:Hide() end)
+    local content = f:CreateFontString(nil,"OVERLAY","GameFontHighlight")
+    content:SetPoint("TOPLEFT",22,-115)
+    content:SetWidth(496)
+    content:SetJustifyH("LEFT")
+    local pages = {
+        {"Shop",function() return "PowerSquirt and scratch card previews\n\nTest credits: "..db.testCredits.."\n\nReal gold purchases are disabled." end},
+        {"My Tickets",function() return "Ticket records: "..#db.tickets end},
+        {"Results",function() return "No drawings have been completed." end},
+        {"Host",function() return "Local development panel (not authenticated)\n\nLedger records: "..#db.ledger.."\nTrade diagnostics: "..#db.diagnostics.."\n\nNo live payments or payouts enabled." end}
+    }
+    local function showPage(index) content:SetText(pages[index][2]()) end
+    for i,page in ipairs(pages) do
+        local index = i
+        local b = CreateFrame("Button",nil,f,"UIPanelButtonTemplate")
+        b:SetSize(122,28)
+        b:SetPoint("TOPLEFT",18+(i-1)*126,-72)
+        b:SetText(page[1])
+        b:SetScript("OnClick",function() showPage(index) end)
+    end
+    f:SetScript("OnShow",function() showPage(1) end)
+    f:Hide()
+    return f
+end
+
+PSL:RegisterEvent("ADDON_LOADED")
+PSL:SetScript("OnEvent",function(self,event,name)
+    if event == "ADDON_LOADED" and name == addonName then
+        initialize()
+        SLASH_POWERSQUIRTLOTTERY1 = "/psl"
+        SLASH_POWERSQUIRTLOTTERY2 = "/powersquirt"
+        SlashCmdList.POWERSQUIRTLOTTERY = function()
+            if not window then window = createWindow() end
+            if window:IsShown() then window:Hide() else window:Show() end
+        end
+        self:UnregisterEvent("ADDON_LOADED")
+        log("Loaded. Type /psl to open.")
+    end
+end)
