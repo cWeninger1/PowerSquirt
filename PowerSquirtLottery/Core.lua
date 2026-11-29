@@ -1,4 +1,4 @@
-local addonName = ...
+local addonName, ns = ...
 local PSL = CreateFrame("Frame")
 local db, window
 local function log(message)
@@ -52,7 +52,7 @@ local function createWindow()
         {"Shop",function() return "PowerSquirt and scratch card previews\n\nTest credits: "..db.testCredits.."\n\nReal gold purchases are disabled." end},
         {"My Tickets",function() return "Ticket records: "..#db.tickets end},
         {"Results",function() return "No drawings have been completed." end},
-        {"Host",function() return "Local development panel (not authenticated)\n\nLedger records: "..#db.ledger.."\nTrade diagnostics: "..#db.diagnostics.."\n\nNo live payments or payouts enabled." end}
+        {"Host",function() return ns.HostStatus().."\n\nLedger records: "..#db.ledger.."\nTrade diagnostics: "..#db.diagnostics.."\n\nNo live payments or payouts enabled." end}
     }
     local function showPage(index) content:SetText(pages[index][2]()) end
     for i,page in ipairs(pages) do
