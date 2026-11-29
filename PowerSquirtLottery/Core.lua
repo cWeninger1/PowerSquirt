@@ -120,7 +120,7 @@ local function createWindow()
         {"Shop",function() return "Demo collection shop | Fictional credits: "..db.testCredits.."\nNo real gold, prizes or cash value." end},
         {"My Tickets",function() return "Demo ticket collection: "..#db.tickets..(#db.tickets == 0 and "  |  Visit the Shop to add tickets." or "") end},
         {"Results",function() return "Demo drawings: "..#db.demoDrawings.."  |  Next: #"..db.demoDrawingID..(#db.demoDrawings==0 and "  |  No results yet." or "") end},
-        {"Host",function() return ns.HostStatus().."\n\nLedger records: "..#db.ledger.."\nTrade diagnostics: "..#db.diagnostics.."\n\nNo live payments or payouts enabled." end},
+        {"Host",function() return ns.HostStatus().."\n"..ns.NetworkStatus().."\n\nLedger records: "..#db.ledger.."\nTrade diagnostics: "..#db.diagnostics.."\n\nNo live payments or payouts enabled." end},
         {"Ledger",function() return "Local demo ledger: "..#db.ledger.." records" end}
     }
     local function showPage(index)
@@ -168,6 +168,7 @@ local function createWindow()
         log("Fictional credits restored to 100.")
     end)
     action("View Demo Ledger",22,-245,220,4,function() showPage(5) end)
+    action("Check Connection",260,-245,240,4,function() ns.ProbeHost() end)
     action("Back to Host",22,-320,220,5,function() showPage(4) end)
     for i=1,4 do
         local page=pages[i]
