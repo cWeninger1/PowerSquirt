@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: PowerSquirt Lottery
 ## Notes: Murlock Squirt guild lottery - development sandbox
-## Version: 0.6.0
+## Version: 0.7.0
 ## SavedVariables: PowerSquirtDB
 Host.lua
 Drawings.lua
