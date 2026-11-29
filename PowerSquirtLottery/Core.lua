@@ -56,6 +56,7 @@ local function createWindow()
     child:SetSize(470,1)
     scroll:SetScrollChild(child)
     local rows = {}
+    local scratchWindow, openScratch
     local function refreshTickets()
         scroll:SetVerticalScroll(0)
         for _, row in ipairs(rows) do row:Hide() end
@@ -63,7 +64,8 @@ local function createWindow()
             local ticket = db.tickets[#db.tickets-i+1]
             local row = rows[i]
             if not row then
-                row = CreateFrame("Frame",nil,child)
+                row = CreateFrame("Button",nil,child)
+                row:SetScript("OnClick",function(self) if ns.IsScratch(self.ticket) then openScratch(self.ticket) end end)
                 row:SetSize(470,34)
                 row:SetPoint("TOPLEFT",0,-(i-1)*38)
                 local bg = row:CreateTexture(nil,"BACKGROUND")
@@ -75,14 +77,16 @@ local function createWindow()
                 row.detail:SetPoint("TOPLEFT",8,-18)
                 rows[i] = row
             end
+            row.ticket = ticket
             row.label:SetText(ticket.product..(ticket.numbers and "  |  "..ns.FormatNumbers(ticket.numbers) or ""))
-            row.detail:SetText(ticket.id.."  |  "..ticket.status)
+            row.detail:SetText(ticket.id.."  |  "..ticket.status..(ns.IsScratch(ticket) and "  |  Click to reveal" or ""))
             row:Show()
         end
         child:SetHeight(math.max(1,scroll:GetHeight(),#db.tickets*38))
         scroll:UpdateScrollChildRect()
         scroll:SetVerticalScroll(0)
     end
+    scratchWindow, openScratch = ns.CreateScratchWindow(f,refreshTickets)
     scroll:EnableMouseWheel(true)
     scroll:SetScript("OnMouseWheel",function(self,delta)
         self:SetVerticalScroll(math.max(0,math.min(self:GetVerticalScrollRange(),self:GetVerticalScroll()-delta*38)))
@@ -110,6 +114,7 @@ local function createWindow()
     }
     local function showPage(index)
         currentPage = index
+        scratchWindow:Hide()
         manual:SetShown(index == 1)
         hint:SetShown(index == 1)
         if index ~= 1 then manual:ClearFocus() end
@@ -144,6 +149,10 @@ local function createWindow()
     action("Run Demo Drawing",22,-285,220,4,function()
         local ok,message=ns.RunDemoDrawing()
         log(message)
+    end)
+    action("Refill Test Credits",260,-285,240,4,function()
+        db.testCredits=100
+        log("Fictional credits restored to 100.")
     end)
     for i,page in ipairs(pages) do
         local index = i
