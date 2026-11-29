@@ -57,11 +57,13 @@ local function createWindow()
     scroll:SetScrollChild(child)
     local rows = {}
     local scratchWindow, openScratch
-    local function refreshTickets()
+    local function refreshTickets(mode)
+        mode = mode or 2
+        local records = mode == 3 and db.demoDrawings or mode == 5 and db.ledger or db.tickets
         scroll:SetVerticalScroll(0)
         for _, row in ipairs(rows) do row:Hide() end
-        for i = 1,#db.tickets do
-            local ticket = db.tickets[#db.tickets-i+1]
+        for i = 1,#records do
+            local ticket = records[#records-i+1]
             local row = rows[i]
             if not row then
                 row = CreateFrame("Button",nil,child)
@@ -77,12 +79,20 @@ local function createWindow()
                 row.detail:SetPoint("TOPLEFT",8,-18)
                 rows[i] = row
             end
-            row.ticket = ticket
-            row.label:SetText(ticket.product..(ticket.numbers and "  |  "..ns.FormatNumbers(ticket.numbers) or ""))
-            row.detail:SetText(ticket.id.."  |  "..ticket.status..(ns.IsScratch(ticket) and "  |  Click to reveal" or ""))
+            row.ticket = mode == 2 and ticket or nil
+            if mode == 3 then
+                row.label:SetText("Drawing #"..ticket.id.."  |  "..ns.FormatNumbers(ticket.numbers))
+                row.detail:SetText(ticket.entries.." demo entries  |  "..date("%Y-%m-%d %H:%M",ticket.created))
+            elseif mode == 5 then
+                row.label:SetText(ticket.id.."  |  "..(ticket.type or "DEMO"))
+                row.detail:SetText(tostring(ticket.credits or 0).." fictional credits  |  "..date("%Y-%m-%d %H:%M",ticket.timestamp))
+            else
+                row.label:SetText(ticket.product..(ticket.numbers and "  |  "..ns.FormatNumbers(ticket.numbers) or ""))
+                row.detail:SetText(ticket.id.."  |  "..ticket.status..(ns.IsScratch(ticket) and "  |  Click to reveal" or ""))
+            end
             row:Show()
         end
-        child:SetHeight(math.max(1,scroll:GetHeight(),#db.tickets*38))
+        child:SetHeight(math.max(1,scroll:GetHeight(),#records*38))
         scroll:UpdateScrollChildRect()
         scroll:SetVerticalScroll(0)
     end
@@ -109,8 +119,9 @@ local function createWindow()
     local pages = {
         {"Shop",function() return "Demo collection shop | Fictional credits: "..db.testCredits.."\nNo real gold, prizes or cash value." end},
         {"My Tickets",function() return "Demo ticket collection: "..#db.tickets..(#db.tickets == 0 and "  |  Visit the Shop to add tickets." or "") end},
-        {"Results",function() return ns.DrawingResults() end},
-        {"Host",function() return ns.HostStatus().."\n\nLedger records: "..#db.ledger.."\nTrade diagnostics: "..#db.diagnostics.."\n\nNo live payments or payouts enabled." end}
+        {"Results",function() return "Demo drawings: "..#db.demoDrawings.."  |  Next: #"..db.demoDrawingID..(#db.demoDrawings==0 and "  |  No results yet." or "") end},
+        {"Host",function() return ns.HostStatus().."\n\nLedger records: "..#db.ledger.."\nTrade diagnostics: "..#db.diagnostics.."\n\nNo live payments or payouts enabled." end},
+        {"Ledger",function() return "Local demo ledger: "..#db.ledger.." records" end}
     }
     local function showPage(index)
         currentPage = index
@@ -118,8 +129,10 @@ local function createWindow()
         manual:SetShown(index == 1)
         hint:SetShown(index == 1)
         if index ~= 1 then manual:ClearFocus() end
-        scroll:SetShown(index == 2)
-        if index == 2 then refreshTickets() end
+        local hasList = index == 2 or index == 3 or index == 5
+        scroll:SetShown(hasList)
+        scroll:SetPoint("BOTTOMRIGHT",-34,index == 5 and 52 or 18)
+        if hasList then refreshTickets(index) end
         content:SetText(pages[index][2]())
         for _, control in ipairs(controls) do control.button:SetShown(control.page == index) end
     end
@@ -154,7 +167,10 @@ local function createWindow()
         db.testCredits=100
         log("Fictional credits restored to 100.")
     end)
-    for i,page in ipairs(pages) do
+    action("View Demo Ledger",22,-245,220,4,function() showPage(5) end)
+    action("Back to Host",22,-320,220,5,function() showPage(4) end)
+    for i=1,4 do
+        local page=pages[i]
         local index = i
         local b = CreateFrame("Button",nil,f,"UIPanelButtonTemplate")
         b:SetSize(122,28)
