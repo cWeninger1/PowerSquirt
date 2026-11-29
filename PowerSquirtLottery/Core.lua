@@ -48,17 +48,57 @@ local function createWindow()
     content:SetPoint("TOPLEFT",22,-115)
     content:SetWidth(496)
     content:SetJustifyH("LEFT")
-    local offset = 0
+    local scroll = CreateFrame("ScrollFrame", "PowerSquirtTicketScroll", f, "UIPanelScrollFrameTemplate")
+    scroll:SetPoint("TOPLEFT",22,-148)
+    scroll:SetPoint("BOTTOMRIGHT",-34,18)
+    local child = CreateFrame("Frame",nil,scroll)
+    child:SetSize(470,1)
+    scroll:SetScrollChild(child)
+    local rows = {}
+    local function refreshTickets()
+        scroll:SetVerticalScroll(0)
+        for _, row in ipairs(rows) do row:Hide() end
+        for i = 1,#db.tickets do
+            local ticket = db.tickets[#db.tickets-i+1]
+            local row = rows[i]
+            if not row then
+                row = CreateFrame("Frame",nil,child)
+                row:SetSize(470,34)
+                row:SetPoint("TOPLEFT",0,-(i-1)*38)
+                local bg = row:CreateTexture(nil,"BACKGROUND")
+                bg:SetAllPoints()
+                bg:SetColorTexture(0.16,0.21,0.13,0.85)
+                row.label = row:CreateFontString(nil,"OVERLAY","GameFontNormal")
+                row.label:SetPoint("TOPLEFT",8,-4)
+                row.detail = row:CreateFontString(nil,"OVERLAY","GameFontHighlightSmall")
+                row.detail:SetPoint("TOPLEFT",8,-18)
+                rows[i] = row
+            end
+            row.label:SetText(ticket.product)
+            row.detail:SetText(ticket.id.."  |  "..ticket.status)
+            row:Show()
+        end
+        child:SetHeight(math.max(1,scroll:GetHeight(),#db.tickets*38))
+        scroll:UpdateScrollChildRect()
+        scroll:SetVerticalScroll(0)
+    end
+    scroll:EnableMouseWheel(true)
+    scroll:SetScript("OnMouseWheel",function(self,delta)
+        self:SetVerticalScroll(math.max(0,math.min(self:GetVerticalScrollRange(),self:GetVerticalScroll()-delta*38)))
+    end)
+    scroll:Hide()
     local controls = {}
     local currentPage = 1
     local pages = {
         {"Shop",function() return "Demo collection shop | Fictional credits: "..db.testCredits.."\nNo real gold, prizes or cash value." end},
-        {"My Tickets",function() return ns.TicketPage(offset) end},
+        {"My Tickets",function() return "Demo ticket collection: "..#db.tickets..(#db.tickets == 0 and "  |  Visit the Shop to add tickets." or "") end},
         {"Results",function() return "No drawings have been completed." end},
         {"Host",function() return ns.HostStatus().."\n\nLedger records: "..#db.ledger.."\nTrade diagnostics: "..#db.diagnostics.."\n\nNo live payments or payouts enabled." end}
     }
     local function showPage(index)
         currentPage = index
+        scroll:SetShown(index == 2)
+        if index == 2 then refreshTickets() end
         content:SetText(pages[index][2]())
         for _, control in ipairs(controls) do control.button:SetShown(control.page == index) end
     end
@@ -77,8 +117,6 @@ local function createWindow()
             log(message)
         end)
     end
-    action("Newer",22,-275,115,2,function() offset=math.max(0,offset-5) end)
-    action("Older",147,-275,115,2,function() if offset+5 < #db.tickets then offset=offset+5 end end)
 
     for i,page in ipairs(pages) do
         local index = i
