@@ -9,6 +9,11 @@ local patterns = {
     ["Squirt's Treasure"]={"Map","Chest","Key","Key","Map","Chest","Chest","Key","Map"},
     ["Golden Murloc"]={"Crown","Shell","Star","Star","Crown","Shell","Shell","Star","Crown"}
 }
+local legends = {
+    ["Murloc Millions"]={"Shell","Pearl","Fish"},
+    ["Squirt's Treasure"]={"Map","Chest","Key"},
+    ["Golden Murloc"]={"Crown","Shell","Star"}
+}
 function ns.IsScratch(ticket)
     return ticket and patterns[ticket.product] ~= nil
 end
@@ -33,7 +38,7 @@ function ns.RevealScratch(ticket,index)
 end
 function ns.CreateScratchWindow(parent,onChanged)
     local f=CreateFrame("Frame",nil,parent,"BackdropTemplate")
-    f:SetSize(520,320)
+    f:SetSize(590,320)
     f:SetPoint("TOP",parent,"TOP",0,-120)
     f:SetFrameLevel(parent:GetFrameLevel()+20)
     f:EnableMouse(true)
@@ -49,20 +54,44 @@ function ns.CreateScratchWindow(parent,onChanged)
     title:SetPoint("TOP",0,-12)
     local note=f:CreateFontString(nil,"OVERLAY","GameFontHighlightSmall")
     note:SetPoint("TOP",0,-35)
-    note:SetText("Reveal the artwork. No prizes or redeemable value.")
+    note:SetText("")
     local close=CreateFrame("Button",nil,f,"UIPanelCloseButton")
     close:SetPoint("TOPRIGHT",0,0)
     close:SetScript("OnClick",function() f:Hide(); onChanged() end)
     local active,buttons
     buttons={}
     local result=f:CreateFontString(nil,"OVERLAY","GameFontNormalLarge")
-    result:SetPoint("TOP",0,-238)
+    result:SetPoint("TOPLEFT",24,-238)
     local progress=f:CreateFontString(nil,"OVERLAY","GameFontHighlightSmall")
-    progress:SetPoint("TOP",0,-259)
+    progress:SetPoint("TOPLEFT",24,-260)
     local revealAll=CreateFrame("Button",nil,f,"UIPanelButtonTemplate")
     revealAll:SetSize(180,26)
-    revealAll:SetPoint("BOTTOM",0,8)
+    revealAll:SetPoint("BOTTOMLEFT",24,12)
     revealAll:SetText("Reveal All")
+    local legendTitle=f:CreateFontString(nil,"OVERLAY","GameFontNormal")
+    legendTitle:SetPoint("TOPLEFT",410,-62)
+    legendTitle:SetText("COLLECTION LEGEND")
+    local legendRows={}
+    for i=1,3 do
+        local row=CreateFrame("Frame",nil,f)
+        row:SetSize(156,43)
+        row:SetPoint("TOPLEFT",410,-82-(i-1)*47)
+        local bg=row:CreateTexture(nil,"BACKGROUND")
+        bg:SetAllPoints()
+        bg:SetColorTexture(0.13,0.20,0.12,1)
+        row.icon=row:CreateTexture(nil,"ARTWORK")
+        row.icon:SetSize(24,24)
+        row.icon:SetPoint("LEFT",6,0)
+        row.label=row:CreateFontString(nil,"OVERLAY","GameFontNormal")
+        row.label:SetPoint("TOPLEFT",37,-5)
+        row.count=row:CreateFontString(nil,"OVERLAY","GameFontHighlightSmall")
+        row.count:SetPoint("TOPLEFT",37,-21)
+        legendRows[i]=row
+    end
+    local footer=f:CreateFontString(nil,"OVERLAY","GameFontHighlightSmall")
+    footer:SetPoint("BOTTOMRIGHT",-16,20)
+    footer:SetTextColor(0.65,0.72,0.62)
+    footer:SetText("Demo - no redeemable value")
     local function countRevealed()
         local n=0
         for i=1,9 do if active.scratch.revealed[i] then n=n+1 end end
@@ -79,8 +108,17 @@ function ns.CreateScratchWindow(parent,onChanged)
             b:SetEnabled(not visible)
             b.accent:SetShown(count==9 and visible and true or false)
         end
-        progress:SetText(count.."/9 revealed | No redeemable prize")
-        result:SetText(count==9 and "|cffe9c478Collection complete!|r" or "Reveal the hidden artwork")
+        local counts={}
+        for i=1,9 do if active.scratch.revealed[i] then local s=active.scratch.cells[i]; counts[s]=(counts[s] or 0)+1 end end
+        for i,symbol in ipairs(legends[active.product]) do
+            local row=legendRows[i]
+            row.icon:SetTexture("Interface\\Icons\\"..icons[symbol])
+            row.label:SetText(symbol)
+            local n=counts[symbol] or 0
+            row.count:SetText((n>=3 and "|cff99dd55" or "|cffcccccc")..n.."/3 collected|r")
+        end
+        progress:SetText(count.."/9 revealed")
+        result:SetText(count==9 and "|cffe9c478Collection complete!|r" or "In progress")
         revealAll:SetEnabled(count<9)
     end
     revealAll:SetScript("OnClick",function()
@@ -90,8 +128,8 @@ function ns.CreateScratchWindow(parent,onChanged)
     for i=1,9 do
         local index=i
         local b=CreateFrame("Button",nil,f,"UIPanelButtonTemplate")
-        b:SetSize(148,48)
-        b:SetPoint("TOPLEFT",32+((i-1)%3)*152,-62-math.floor((i-1)/3)*54)
+        b:SetSize(120,48)
+        b:SetPoint("TOPLEFT",24+((i-1)%3)*124,-62-math.floor((i-1)/3)*54)
         b.icon=b:CreateTexture(nil,"OVERLAY")
         b.icon:SetSize(25,25)
         b.icon:SetPoint("LEFT",10,0)
@@ -108,7 +146,8 @@ function ns.CreateScratchWindow(parent,onChanged)
     return f,function(ticket)
         if not ns.PrepareScratch(ticket) then return end
         active=ticket
-        title:SetText(ticket.product.." | "..ticket.id)
+        title:SetText(ticket.product)
+        note:SetText(ticket.id)
         refresh()
         f:Show()
     end
