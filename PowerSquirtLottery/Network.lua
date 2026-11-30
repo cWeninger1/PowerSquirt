@@ -10,9 +10,6 @@ local function canonical(name)
     if not name:find("-",1,true) then name=name.."-"..GetRealmName() end
     return name:gsub("%s+",""):lower()
 end
-local function inGuild()
-    return IsInGuild() and GetGuildInfo("player")=="Murlock Squirt"
-end
 local function send(message,channel,target)
     if not ready then return false end
     local fn=C_ChatInfo and C_ChatInfo.SendAddonMessage or SendAddonMessage
@@ -25,7 +22,6 @@ function ns.NetworkStatus()
     return "Connectivity: "..status
 end
 function ns.ProbeHost()
-    if not inGuild() then say("Join Murlock Squirt before testing."); return end
     local host=PowerSquirtDB.configuredHost
     if not host then say("Set a test host with /pslhost set Character-Realm."); return end
     if GetTime()-lastProbe<5 then say("Allow five seconds between probes."); return end
@@ -34,7 +30,7 @@ function ns.ProbeHost()
     local token=tostring(time()).."-"..sequence
     pending={token=token,host=canonical(host),started=GetTime()}
     status="Awaiting reply"
-    if not send("V1:PROBE:"..token,"GUILD") then pending=nil; status="Send failed"; say(status) end
+    if not send("V1:PROBE:"..token,"WHISPER",host) then pending=nil; status="Send failed"; say(status) end
 end
 f:RegisterEvent("PLAYER_LOGIN")
 f:SetScript("OnEvent",function(self,event,...)
@@ -46,10 +42,10 @@ f:SetScript("OnEvent",function(self,event,...)
         return
     end
     local p,msg,channel,sender=...
-    if p~=prefix or not inGuild() or type(msg)~="string" or #msg>64 then return end
+    if p~=prefix or type(msg)~="string" or #msg>64 then return end
     local kind,token=msg:match("^V1:([A-Z]+):(%d+%-%d+)$")
     if not token then return end
-    if kind=="PROBE" and channel=="GUILD" and ns.IsConfiguredHost() and type(sender)=="string" then
+    if kind=="PROBE" and channel=="WHISPER" and ns.IsConfiguredHost() and type(sender)=="string" then
         if GetTime()-lastReply<1 then return end
         lastReply=GetTime()
         send("V1:ACK:"..token,"WHISPER",sender)
