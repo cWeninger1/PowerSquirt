@@ -13,7 +13,11 @@ local function initialize()
     db.ledger = db.ledger or {}
     db.diagnostics = db.diagnostics or {}
     db.testCredits = db.testCredits or 100
+    db.demoRewards = db.demoRewards or {}
     ns.InitDrawings()
+    for _,ticket in ipairs(db.tickets) do
+        if ns.IsScratch(ticket) and ticket.scratch then ns.RecordScratchReward(ticket) end
+    end
 end
 
 local function styleButton(b)
@@ -90,6 +94,11 @@ local function createWindow()
     local function refreshTickets(mode)
         mode = mode or 2
         local records = mode == 3 and db.demoDrawings or mode == 5 and db.ledger or db.tickets
+        if mode == 7 then
+            records={}
+            local owner=ns.CharacterIdentity()
+            for _,record in ipairs(db.demoRewards) do if record.owner==owner then records[#records+1]=record end end
+        end
         scroll:SetVerticalScroll(0)
         for _, row in ipairs(rows) do row:Hide() end
         for i = 1,#records do
@@ -121,7 +130,10 @@ local function createWindow()
             end
             row.ticket = mode == 2 and ticket or nil
             row.icon:SetTexture(mode == 3 and 134400 or mode == 5 and 133784 or ns.IsScratch(ticket) and 134327 or 134400)
-            if mode == 3 then
+            if mode == 7 then
+                row.label:SetText(ticket.product.."  |  +"..ticket.points.." pts")
+                row.detail:SetText(ticket.ticketID.."  |  "..ticket.result.."  |  "..date("%Y-%m-%d %H:%M",ticket.timestamp))
+            elseif mode == 3 then
                 row.label:SetText("Drawing #"..ticket.id.."  |  "..ns.FormatNumbers(ticket.numbers))
                 row.detail:SetText(ticket.entries.." demo entries  |  "..date("%Y-%m-%d %H:%M",ticket.created))
             elseif mode == 5 then
@@ -162,14 +174,15 @@ local function createWindow()
     local footer=f:CreateFontString(nil,"OVERLAY","GameFontHighlightSmall")
     footer:SetPoint("BOTTOM",0,10)
     footer:SetTextColor(0.60,0.68,0.58)
-    footer:SetText("POWER SQUIRT  /  LOCAL DEMO  /  v0.9.2")
+    footer:SetText("POWER SQUIRT  /  LOCAL DEMO  /  v0.9.3")
     local pages = {
         {"Shop",function() return "Demo collection shop | Fictional credits: "..db.testCredits.."\nNo real gold, prizes or cash value." end},
         {"My Tickets",function() return "Demo ticket collection: "..#db.tickets..(#db.tickets == 0 and "  |  Visit the Shop to add tickets." or "") end},
         {"Results",function() return "Demo drawings: "..#db.demoDrawings.."  |  Next: #"..db.demoDrawingID..(#db.demoDrawings==0 and "  |  No results yet." or "") end},
         {"Host",function() return ns.HostStatus().."\n"..ns.NetworkStatus().."\n\nLedger records: "..#db.ledger.."\nTrade diagnostics: "..#db.diagnostics.."\n\nNo live payments or payouts enabled." end},
         {"Ledger",function() return "Local demo ledger: "..#db.ledger.." records" end},
-        {"Settings",function() return ns.HostStatus().."\n"..ns.NetworkStatus().."\n\nConfigure a test host with /pslhost set Character-Realm.\nLocal demo only. No redeemable value." end}
+        {"Settings",function() return ns.HostStatus().."\n"..ns.NetworkStatus().."\n\nConfigure a test host with /pslhost set Character-Realm.\nLocal demo only. No redeemable value." end},
+        {"Rewards",function() return "Reward wallet: "..ns.DemoRewardBalance(ns.CharacterIdentity()).." points | Nonredeemable achievements" end}
     }
     local function showPage(index)
         if (index == 4 or index == 5) and (not adminMode or not ns.IsConfiguredHost()) then adminMode=false; index=6 end
@@ -186,7 +199,7 @@ local function createWindow()
         manual:SetShown(index == 1)
         hint:SetShown(index == 1)
         if index ~= 1 then manual:ClearFocus() end
-        local hasList = index == 2 or index == 3 or index == 5
+        local hasList = index == 2 or index == 3 or index == 5 or index == 7
         scroll:SetShown(hasList)
         scroll:SetPoint("BOTTOMRIGHT",-34,index == 5 and 64 or 32)
         if hasList then refreshTickets(index) end
@@ -233,8 +246,8 @@ local function createWindow()
     local function nav(label,index,slot,isAdmin)
         local i=slot
         local b = CreateFrame("Button",nil,f,"UIPanelButtonTemplate")
-        b:SetSize(147,30)
-        b:SetPoint("TOPLEFT",28+(i-1)*152,-82)
+        b:SetSize(isAdmin and 147 or 116,30)
+        b:SetPoint("TOPLEFT",28+(i-1)*(isAdmin and 152 or 122),-82)
         b:SetText(label)
         styleButton(b)
         b:SetScript("OnClick",function() showPage(index) end)
@@ -243,7 +256,8 @@ local function createWindow()
     nav("Shop",1,1,false)
     nav("My Tickets",2,2,false)
     nav("Results",3,3,false)
-    nav("Settings",6,4,false)
+    nav("Rewards",7,4,false)
+    nav("Settings",6,5,false)
     nav("Dashboard",4,1,true)
     nav("Demo Ledger",5,2,true)
     function f:OpenMode(wantsAdmin)
