@@ -16,6 +16,23 @@ local function initialize()
     ns.InitDrawings()
 end
 
+local function styleButton(b)
+    local normal=b:GetNormalTexture()
+    if normal then normal:SetColorTexture(0.16,0.23,0.13,1) end
+    local pushed=b:GetPushedTexture()
+    if pushed then pushed:SetColorTexture(0.25,0.34,0.16,1) end
+    local highlight=b:GetHighlightTexture()
+    if highlight then highlight:SetColorTexture(0.70,0.82,0.35,0.18) end
+    local line=b:CreateTexture(nil,"BORDER")
+    line:SetPoint("BOTTOMLEFT",2,1)
+    line:SetPoint("BOTTOMRIGHT",-2,1)
+    line:SetHeight(1)
+    line:SetColorTexture(0.60,0.49,0.24,1)
+    local label=b:GetFontString()
+    if label then label:SetTextColor(0.94,0.85,0.59) end
+    b.pslLine=line
+end
+
 local function createWindow()
     local f = CreateFrame("Frame", "PowerSquirtLotteryFrame", UIParent, "BackdropTemplate")
     f:SetSize(540, 360)
@@ -29,13 +46,23 @@ local function createWindow()
     f:SetClampedToScreen(true)
     if f.SetBackdrop then
         f:SetBackdrop({bgFile="Interface\\ChatFrame\\ChatFrameBackground", edgeFile="Interface\\Tooltips\\UI-Tooltip-Border", edgeSize=16, insets={left=4,right=4,top=4,bottom=4}})
-        f:SetBackdropColor(0.07,0.12,0.08,0.98)
+        f:SetBackdropColor(0.055,0.085,0.065,0.98)
         f:SetBackdropBorderColor(0.65,0.52,0.2,1)
     else
         local bg = f:CreateTexture(nil,"BACKGROUND")
         bg:SetAllPoints()
         bg:SetColorTexture(0.07,0.12,0.08,0.98)
     end
+    local header=f:CreateTexture(nil,"ARTWORK")
+    header:SetPoint("TOPLEFT",8,-8)
+    header:SetPoint("TOPRIGHT",-8,-8)
+    header:SetHeight(55)
+    header:SetColorTexture(0.12,0.20,0.12,1)
+    local rule=f:CreateTexture(nil,"ARTWORK")
+    rule:SetPoint("TOPLEFT",18,-104)
+    rule:SetPoint("TOPRIGHT",-18,-104)
+    rule:SetHeight(1)
+    rule:SetColorTexture(0.60,0.49,0.24,0.8)
     local title = f:CreateFontString(nil,"OVERLAY","GameFontNormalLarge")
     title:SetPoint("TOP",0,-20)
     title:SetText("|cff99dd55PowerSquirt Lottery|r")
@@ -72,11 +99,13 @@ local function createWindow()
                 row:SetPoint("TOPLEFT",0,-(i-1)*38)
                 local bg = row:CreateTexture(nil,"BACKGROUND")
                 bg:SetAllPoints()
-                bg:SetColorTexture(0.16,0.21,0.13,0.85)
+                bg:SetColorTexture(i%2==0 and 0.12 or 0.16,0.21,0.13,0.85)
                 row.label = row:CreateFontString(nil,"OVERLAY","GameFontNormal")
                 row.label:SetPoint("TOPLEFT",8,-4)
                 row.detail = row:CreateFontString(nil,"OVERLAY","GameFontHighlightSmall")
                 row.detail:SetPoint("TOPLEFT",8,-18)
+                row.label:SetTextColor(0.93,0.82,0.53)
+                row.detail:SetTextColor(0.75,0.82,0.73)
                 rows[i] = row
             end
             row.ticket = mode == 2 and ticket or nil
@@ -130,7 +159,13 @@ local function createWindow()
         if (index == 4 or index == 5) and (not adminMode or not ns.IsConfiguredHost()) then adminMode=false; index=6 end
         currentPage = index
         title:SetText(adminMode and "|cff99dd55PowerSquirt Admin|r" or "|cff99dd55PowerSquirt Lottery|r")
-        for _, item in ipairs(navigation) do item.button:SetShown(item.admin == adminMode) end
+        for _, item in ipairs(navigation) do
+            item.button:SetShown(item.admin == adminMode)
+            local selected=item.index == index
+            item.button.pslLine:SetColorTexture(selected and 0.65 or 0.60,selected and 0.90 or 0.49,selected and 0.32 or 0.24,1)
+            local texture=item.button:GetNormalTexture()
+            if texture then texture:SetColorTexture(selected and 0.25 or 0.16,selected and 0.35 or 0.23,0.13,1) end
+        end
         scratchWindow:Hide()
         manual:SetShown(index == 1)
         hint:SetShown(index == 1)
@@ -147,6 +182,7 @@ local function createWindow()
         b:SetSize(width,28)
         b:SetPoint("TOPLEFT",x,y)
         b:SetText(label)
+        styleButton(b)
         b:SetScript("OnClick",function() callback(); showPage(currentPage) end)
         table.insert(controls,{button=b,page=page})
     end
@@ -184,8 +220,9 @@ local function createWindow()
         b:SetSize(122,28)
         b:SetPoint("TOPLEFT",18+(i-1)*126,-72)
         b:SetText(label)
+        styleButton(b)
         b:SetScript("OnClick",function() showPage(index) end)
-        table.insert(navigation,{button=b,admin=isAdmin})
+        table.insert(navigation,{button=b,admin=isAdmin,index=index})
     end
     nav("Shop",1,1,false)
     nav("My Tickets",2,2,false)
