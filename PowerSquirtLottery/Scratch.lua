@@ -16,6 +16,7 @@ local legends = {
 }
 local lines={{1,2,3},{4,5,6},{7,8,9},{1,4,7},{2,5,8},{3,6,9},{1,5,9},{3,5,7}}
 local tiers={"Bronze","Silver","Gold"}
+local demoPoints={10,25,100}
 local tierColors={"|cffcf9869","|cffc0c0c0","|cffffd700"}
 local function evaluateArtwork(ticket)
     local matched,marked={},{}
@@ -35,7 +36,31 @@ local function evaluateArtwork(ticket)
     end
     local best=0
     for i,s in ipairs(legends[ticket.product]) do if matched[s] then best=i end end
-    return best>0 and tiers[best].." achievement" or "No matching combination",marked
+    return best>0 and tiers[best].." achievement" or "No matching combination",marked,best
+end
+-- Local, nontransferable achievement points. The ledger is the balance source.
+function ns.RecordScratchReward(ticket)
+    if not ticket.scratch or not ticket.id or not ticket.owner then return end
+    for i=1,9 do if not ticket.scratch.revealed[i] then return end end
+    local outcome,_,tier=evaluateArtwork(ticket)
+    ticket.status=outcome
+    local db=PowerSquirtDB
+    db.demoRewards=db.demoRewards or {}
+    for _,record in ipairs(db.demoRewards) do
+        if record.ticketID==ticket.id then return record end
+    end
+    if tier==0 then return end
+    local record={id="RWD-"..ticket.id,ticketID=ticket.id,owner=ticket.owner,
+        product=ticket.product,result=outcome,points=demoPoints[tier],timestamp=time()}
+    table.insert(db.demoRewards,record)
+    return record
+end
+function ns.DemoRewardBalance(owner)
+    local total=0
+    for _,record in ipairs(PowerSquirtDB.demoRewards or {}) do
+        if record.owner==owner then total=total+record.points end
+    end
+    return total
 end
 function ns.IsScratch(ticket)
     return ticket and patterns[ticket.product] ~= nil
@@ -49,7 +74,7 @@ function ns.PrepareScratch(ticket)
     end
     local count=0
     for i=1,9 do if ticket.scratch.revealed[i] then count=count+1 end end
-    if count==9 then ticket.status=evaluateArtwork(ticket) end
+    if count==9 then ns.RecordScratchReward(ticket) end
     return true
 end
 function ns.RevealScratch(ticket,index)
@@ -57,7 +82,7 @@ function ns.RevealScratch(ticket,index)
     ticket.scratch.revealed[index]=true
     local count=0
     for i=1,9 do if ticket.scratch.revealed[i] then count=count+1 end end
-    ticket.status=count==9 and evaluateArtwork(ticket) or ("Revealed "..count.."/9")
+    if count==9 then ns.RecordScratchReward(ticket) else ticket.status="Revealed "..count.."/9" end
 end
 function ns.CreateScratchWindow(parent,onChanged)
     local f=CreateFrame("Frame",nil,parent,"BackdropTemplate")
@@ -130,7 +155,7 @@ function ns.CreateScratchWindow(parent,onChanged)
     end
     local function refresh()
         local count=countRevealed()
-        local outcome,marked=evaluateArtwork(active)
+        local outcome,marked,tier=evaluateArtwork(active)
         for i,b in ipairs(buttons) do
             local visible=active.scratch.revealed[i]
             local symbol=active.scratch.cells[i]
@@ -144,11 +169,11 @@ function ns.CreateScratchWindow(parent,onChanged)
             local row=legendRows[i]
             row.icon:SetTexture("Interface\\Icons\\"..icons[symbol])
             row.label:SetText("3 x "..symbol)
-            row.count:SetText(tierColors[i]..tiers[i].." achievement|r")
+            row.count:SetText(tierColors[i]..tiers[i].." | "..demoPoints[i].." pts|r")
         end
         rule:SetText(active.product=="Squirt's Treasure" and "Match 3 identical symbols anywhere." or "Match 3 in a row, column or diagonal.")
         progress:SetText(count.."/9 revealed")
-        result:SetText(count==9 and ("|cffe9c478"..outcome.."|r") or "In progress")
+        result:SetText(count==9 and ("|cffe9c478"..outcome..(tier>0 and "  +"..demoPoints[tier].." pts" or "").."|r") or "In progress")
         revealAll:SetEnabled(count<9)
     end
     revealAll:SetScript("OnClick",function()
