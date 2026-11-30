@@ -32,6 +32,9 @@ function ns.ProbeHost()
     status="Awaiting reply"
     if not send("V1:PROBE:"..token,"WHISPER",host) then pending=nil; status="Send failed"; say(status) end
 end
+local function matchesReply(request,token,sender,now)
+    return request and now-request.started<=10 and token==request.token and canonical(sender)==request.host
+end
 f:RegisterEvent("PLAYER_LOGIN")
 f:SetScript("OnEvent",function(self,event,...)
     if event=="PLAYER_LOGIN" then
@@ -50,7 +53,7 @@ f:SetScript("OnEvent",function(self,event,...)
         lastReply=GetTime()
         send("V1:ACK:"..token,"WHISPER",sender)
     elseif kind=="ACK" and channel=="WHISPER" and pending and GetTime()-pending.started<=10 then
-        if token~=pending.token or canonical(sender)~=pending.host then return end
+        if not matchesReply(pending,token,sender,GetTime()) then return end
         pending=nil
         status="Reply received from "..sender
         say(status)
@@ -59,9 +62,16 @@ end)
 SLASH_PSLNETWORK1="/pslnet"
 SlashCmdList.PSLNETWORK=function(msg)
     if msg=="ping" then ns.ProbeHost()
+    elseif msg=="loopback" then
+        local request={token="123-1",host=canonical("DemoHost-TestRealm"),started=100}
+        local ok=matchesReply(request,"123-1","DemoHost-TestRealm",101)
+            and not matchesReply(request,"123-2","DemoHost-TestRealm",101)
+            and not matchesReply(request,"123-1","OtherHost-TestRealm",101)
+            and not matchesReply(request,"123-1","DemoHost-TestRealm",111)
+        say(ok and "Local reply validation passed (4 checks; no network traffic)." or "Local reply validation failed.")
     elseif msg=="selftest" then
         local valid=("V1:PROBE:123-1"):match("^V1:([A-Z]+):(%d+%-%d+)$")
         local invalid=("V2:PROBE:bad"):match("^V1:([A-Z]+):(%d+%-%d+)$")
         say(valid=="PROBE" and not invalid and "Parser smoke test passed." or "Parser smoke test failed.")
-    else say(ns.NetworkStatus()); say("Commands: ping, selftest, status") end
+    else say(ns.NetworkStatus()); say("Commands: ping, selftest, loopback, status") end
 end
