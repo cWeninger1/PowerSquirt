@@ -103,6 +103,8 @@ local function createWindow()
     end)
     scroll:Hide()
     local controls = {}
+    local navigation = {}
+    local adminMode = false
     local currentPage = 1
     local manual = CreateFrame("EditBox",nil,f,"InputBoxTemplate")
     manual:SetSize(280,28)
@@ -121,10 +123,14 @@ local function createWindow()
         {"My Tickets",function() return "Demo ticket collection: "..#db.tickets..(#db.tickets == 0 and "  |  Visit the Shop to add tickets." or "") end},
         {"Results",function() return "Demo drawings: "..#db.demoDrawings.."  |  Next: #"..db.demoDrawingID..(#db.demoDrawings==0 and "  |  No results yet." or "") end},
         {"Host",function() return ns.HostStatus().."\n"..ns.NetworkStatus().."\n\nLedger records: "..#db.ledger.."\nTrade diagnostics: "..#db.diagnostics.."\n\nNo live payments or payouts enabled." end},
-        {"Ledger",function() return "Local demo ledger: "..#db.ledger.." records" end}
+        {"Ledger",function() return "Local demo ledger: "..#db.ledger.." records" end},
+        {"Settings",function() return ns.HostStatus().."\n"..ns.NetworkStatus().."\n\nConfigure a test host with /pslhost set Character-Realm.\nLocal demo only. No redeemable value." end}
     }
     local function showPage(index)
+        if (index == 4 or index == 5) and (not adminMode or not ns.IsConfiguredHost()) then adminMode=false; index=6 end
         currentPage = index
+        title:SetText(adminMode and "|cff99dd55PowerSquirt Admin|r" or "|cff99dd55PowerSquirt Lottery|r")
+        for _, item in ipairs(navigation) do item.button:SetShown(item.admin == adminMode) end
         scratchWindow:Hide()
         manual:SetShown(index == 1)
         hint:SetShown(index == 1)
@@ -170,16 +176,30 @@ local function createWindow()
     action("View Demo Ledger",22,-245,220,4,function() showPage(5) end)
     action("Check Connection",260,-245,240,4,function() ns.ProbeHost() end)
     action("Back to Host",22,-320,220,5,function() showPage(4) end)
-    for i=1,4 do
-        local page=pages[i]
-        local index = i
+    action("Check Connection",22,-245,220,6,function() ns.ProbeHost() end)
+    action("Refill Test Credits",260,-245,240,6,function() db.testCredits=100; log("Fictional credits restored to 100.") end)
+    local function nav(label,index,slot,isAdmin)
+        local i=slot
         local b = CreateFrame("Button",nil,f,"UIPanelButtonTemplate")
         b:SetSize(122,28)
         b:SetPoint("TOPLEFT",18+(i-1)*126,-72)
-        b:SetText(page[1])
+        b:SetText(label)
         b:SetScript("OnClick",function() showPage(index) end)
+        table.insert(navigation,{button=b,admin=isAdmin})
     end
-    f:SetScript("OnShow",function() showPage(1) end)
+    nav("Shop",1,1,false)
+    nav("My Tickets",2,2,false)
+    nav("Results",3,3,false)
+    nav("Settings",6,4,false)
+    nav("Dashboard",4,1,true)
+    nav("Demo Ledger",5,2,true)
+    function f:OpenMode(wantsAdmin)
+        if wantsAdmin and not ns.IsConfiguredHost() then log("Configure your local test host first."); return end
+        if self:IsShown() and adminMode == wantsAdmin then self:Hide(); return end
+        adminMode=wantsAdmin
+        self:Show()
+        showPage(adminMode and 4 or 1)
+    end
     f:Hide()
     return f
 end
@@ -192,7 +212,12 @@ PSL:SetScript("OnEvent",function(self,event,name)
         SLASH_POWERSQUIRTLOTTERY2 = "/powersquirt"
         SlashCmdList.POWERSQUIRTLOTTERY = function()
             if not window then window = createWindow() end
-            if window:IsShown() then window:Hide() else window:Show() end
+            window:OpenMode(false)
+        end
+        SLASH_PSLADMIN1 = "/psladmin"
+        SlashCmdList.PSLADMIN = function()
+            if not window then window = createWindow() end
+            window:OpenMode(true)
         end
         self:UnregisterEvent("ADDON_LOADED")
         log("Loaded. Type /psl to open.")
