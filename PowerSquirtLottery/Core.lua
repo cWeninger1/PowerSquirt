@@ -162,7 +162,7 @@ local function createWindow()
     local footer=f:CreateFontString(nil,"OVERLAY","GameFontHighlightSmall")
     footer:SetPoint("BOTTOM",0,10)
     footer:SetTextColor(0.60,0.68,0.58)
-    footer:SetText("POWER SQUIRT  /  LOCAL DEMO  /  v0.9.1")
+    footer:SetText("POWER SQUIRT  /  LOCAL DEMO  /  v0.9.2")
     local pages = {
         {"Shop",function() return "Demo collection shop | Fictional credits: "..db.testCredits.."\nNo real gold, prizes or cash value." end},
         {"My Tickets",function() return "Demo ticket collection: "..#db.tickets..(#db.tickets == 0 and "  |  Visit the Shop to add tickets." or "") end},
