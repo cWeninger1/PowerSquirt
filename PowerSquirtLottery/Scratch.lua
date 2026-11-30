@@ -1,4 +1,9 @@
 local _, ns = ...
+local icons = {
+    Shell="INV_Misc_Shell_01", Pearl="INV_Misc_Gem_Pearl_02", Fish="INV_Misc_Fish_02",
+    Map="INV_Misc_Map_01", Chest="INV_Misc_TreasureChest_01", Key="INV_Misc_Key_03",
+    Crown="INV_Crown_01", Star="INV_Misc_Gem_Diamond_01"
+}
 local patterns = {
     ["Murloc Millions"]={"Shell","Pearl","Shell","Fish","Pearl","Fish","Shell","Fish","Pearl"},
     ["Squirt's Treasure"]={"Map","Chest","Key","Key","Map","Chest","Chest","Key","Map"},
@@ -14,6 +19,9 @@ function ns.PrepareScratch(ticket)
         for i,v in ipairs(patterns[ticket.product]) do ticket.scratch.cells[i]=v end
         ticket.status="Unrevealed demo"
     end
+    local count=0
+    for i=1,9 do if ticket.scratch.revealed[i] then count=count+1 end end
+    if count==9 then ticket.status="Collection complete" end
     return true
 end
 function ns.RevealScratch(ticket,index)
@@ -21,12 +29,12 @@ function ns.RevealScratch(ticket,index)
     ticket.scratch.revealed[index]=true
     local count=0
     for i=1,9 do if ticket.scratch.revealed[i] then count=count+1 end end
-    ticket.status=count==9 and "Artwork revealed" or ("Revealed "..count.."/9")
+    ticket.status=count==9 and "Collection complete" or ("Revealed "..count.."/9")
 end
 function ns.CreateScratchWindow(parent,onChanged)
     local f=CreateFrame("Frame",nil,parent,"BackdropTemplate")
-    f:SetSize(470,220)
-    f:SetPoint("TOP",parent,"TOP",0,-125)
+    f:SetSize(520,320)
+    f:SetPoint("TOP",parent,"TOP",0,-120)
     f:SetFrameLevel(parent:GetFrameLevel()+20)
     f:EnableMouse(true)
     if f.SetBackdrop then
@@ -47,18 +55,52 @@ function ns.CreateScratchWindow(parent,onChanged)
     close:SetScript("OnClick",function() f:Hide(); onChanged() end)
     local active,buttons
     buttons={}
+    local result=f:CreateFontString(nil,"OVERLAY","GameFontNormalLarge")
+    result:SetPoint("TOP",0,-238)
+    local progress=f:CreateFontString(nil,"OVERLAY","GameFontHighlightSmall")
+    progress:SetPoint("TOP",0,-259)
+    local revealAll=CreateFrame("Button",nil,f,"UIPanelButtonTemplate")
+    revealAll:SetSize(180,26)
+    revealAll:SetPoint("BOTTOM",0,8)
+    revealAll:SetText("Reveal All")
+    local function countRevealed()
+        local n=0
+        for i=1,9 do if active.scratch.revealed[i] then n=n+1 end end
+        return n
+    end
     local function refresh()
+        local count=countRevealed()
         for i,b in ipairs(buttons) do
             local visible=active.scratch.revealed[i]
-            b:SetText(visible and active.scratch.cells[i] or "?")
+            local symbol=active.scratch.cells[i]
+            b:SetText(visible and ("      "..symbol) or "?")
+            b.icon:SetTexture(visible and ("Interface\\Icons\\"..(icons[symbol] or "INV_Misc_QuestionMark")) or "Interface\\Icons\\INV_Misc_QuestionMark")
+            b.icon:SetShown(visible and true or false)
             b:SetEnabled(not visible)
+            b.accent:SetShown(count==9 and visible and true or false)
         end
+        progress:SetText(count.."/9 revealed | No redeemable prize")
+        result:SetText(count==9 and "|cffe9c478Collection complete!|r" or "Reveal the hidden artwork")
+        revealAll:SetEnabled(count<9)
     end
+    revealAll:SetScript("OnClick",function()
+        for i=1,9 do ns.RevealScratch(active,i) end
+        refresh()
+    end)
     for i=1,9 do
         local index=i
         local b=CreateFrame("Button",nil,f,"UIPanelButtonTemplate")
-        b:SetSize(128,40)
-        b:SetPoint("TOPLEFT",38+((i-1)%3)*132,-55-math.floor((i-1)/3)*45)
+        b:SetSize(148,48)
+        b:SetPoint("TOPLEFT",32+((i-1)%3)*152,-62-math.floor((i-1)/3)*54)
+        b.icon=b:CreateTexture(nil,"OVERLAY")
+        b.icon:SetSize(25,25)
+        b.icon:SetPoint("LEFT",10,0)
+        b.accent=b:CreateTexture(nil,"OVERLAY")
+        b.accent:SetPoint("BOTTOMLEFT",5,3)
+        b.accent:SetPoint("BOTTOMRIGHT",-5,3)
+        b.accent:SetHeight(2)
+        b.accent:SetColorTexture(0.85,0.68,0.28,1)
+        b.accent:Hide()
         b:SetScript("OnClick",function() ns.RevealScratch(active,index); refresh() end)
         buttons[i]=b
     end
